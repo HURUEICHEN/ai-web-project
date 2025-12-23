@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>胡宸 AI 工具庫</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; }
+        .card-hover { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .card-hover:hover { transform: translateY(-8px); box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1); }
+        [v-cloak] { display: none; }
+        .bg-glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+<div id="app" v-cloak>
+    <nav class="bg-glass shadow-sm sticky top-0 z-50 p-4 border-b border-gray-100">
+        <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <h1 class="text-2xl font-bold bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
+                🚀 胡宸 AI 工具庫
+            </h1>
+            
+            <div class="flex items-center gap-3 w-full md:w-auto">
+                <div class="relative flex-1 md:w-80">
+                    <input v-model="searchQuery" type="text" placeholder="搜尋 AI 工具名稱或功能..." 
+                           class="w-full px-5 py-2.5 bg-white border border-gray-200 rounded-full focus:outline-none focus:ring-2 focus:ring-purple-500 shadow-sm transition-all">
+                </div>
+                <button @click="showFavoritesOnly = !showFavoritesOnly" 
+                        :class="['p-2.5 rounded-full transition-all shadow-sm flex items-center gap-2 px-4', 
+                                 showFavoritesOnly ? 'bg-red-500 text-white' : 'bg-white text-gray-600 hover:bg-gray-100']">
+                    <span>{{ showFavoritesOnly ? '❤️ 已收藏' : '🤍 收藏' }}</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-6">
+        <div class="flex flex-wrap gap-2 mb-10 justify-center">
+            <button v-for="cat in categories" :key="cat"
+                    @click="currentCategory = cat"
+                    :class="['px-5 py-2 rounded-full text-sm font-medium transition-all shadow-sm', 
+                             currentCategory === cat ? 'bg-slate-900 text-white scale-105' : 'bg-white text-gray-600 hover:bg-purple-50']">
+                {{ cat }}
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div v-for="item in filteredList" :key="item.name" 
+                 class="bg-white p-6 rounded-3xl border border-gray-100 card-hover flex flex-col relative overflow-hidden group">
+                
+                <div v-if="item.isHot" class="absolute -right-12 top-5 rotate-45 bg-orange-500 text-white text-[10px] font-bold py-1 px-12 shadow-sm animate-pulse">
+                    胡宸推薦
+                </div>
+
+                <div class="flex justify-between items-start mb-6">
+                    <div class="text-5xl group-hover:scale-125 transition-transform duration-300">{{ item.icon }}</div>
+                    <button @click="toggleFavorite(item.name)" class="text-2xl hover:scale-120 transition-transform">
+                        {{ favorites.includes(item.name) ? '❤️' : '🤍' }}
+                    </button>
+                </div>
+
+                <div class="flex-grow">
+                    <div class="flex items-center gap-2 mb-2">
+                        <h3 class="text-xl font-bold text-gray-800">{{ item.name }}</h3>
+                        <span class="text-[10px] px-2 py-0.5 bg-purple-50 text-purple-600 rounded-md font-bold uppercase">{{ item.category }}</span>
+                    </div>
+                    <p class="text-gray-500 text-sm leading-relaxed mb-6">{{ item.desc }}</p>
+                </div>
+
+                <a :href="item.url" target="_blank" 
+                   class="w-full py-3 bg-slate-900 text-white text-center rounded-2xl font-bold hover:bg-purple-700 transition-colors flex items-center justify-center gap-2">
+                    立即前往 <span class="text-xs">↗</span>
+                </a>
+            </div>
+        </div>
+
+        <div v-if="filteredList.length === 0" class="text-center py-32">
+            <div class="text-6xl mb-4">🔍</div>
+            <h3 class="text-xl text-gray-400">找不到相關工具，換個關鍵字試試看？</h3>
+            <button @click="resetFilters" class="mt-4 text-purple-600 font-bold hover:underline">重置搜尋條件</button>
+        </div>
+    </main>
+
+    <footer class="max-w-6xl mx-auto p-10 text-center text-gray-400 text-sm">
+        © 2025 胡宸 AI 工具庫 - 致力於整理最實用的 AI 資源
+    </footer>
+</div>
+
+<script>
+    const { createApp, ref, computed, onMounted } = Vue;
+
+    createApp({
+        setup() {
+            const searchQuery = ref('');
+            const currentCategory = ref('全部');
+            const showFavoritesOnly = ref(false);
+            const favorites = ref([]);
+
+            const categories = ['全部', '對話模型', '生成美工', '生產力/簡報', '程式開發', 'AI 建模', '遊戲開發'];
+
+            const aiTools = ref([
+                // 對話模型
+                { name: 'ChatGPT', icon: '🤖', category: '對話模型', desc: '最強大的通用型 AI，適合寫作、翻譯與創意發想。', url: 'https://chat.openai.com', isHot: true },
+                { name: 'Gemini', icon: '💎', category: '對話模型', desc: 'Google 研發，整合搜尋引擎與雲端生態系，理解力極強。', url: 'https://gemini.google.com', isHot: true },
+                { name: 'Claude 3', icon: '👻', category: '對話模型', desc: 'Anthropic 出品，口吻自然，長文本處理能力業界頂尖。', url: 'https://claude.ai' },
+                { name: 'DeepSeek', icon: '🐳', category: '對話模型', desc: '高性能國產模型，反應速度極快，邏輯推理能力出色。', url: 'https://www.deepseek.com', isHot: true },
+                { name: 'Perplexity', icon: '🔍', category: '對話模型', desc: '新型 AI 搜尋引擎，直接幫你整理網路上最準確的答案。', url: 'https://www.perplexity.ai' },
+
+                // 生成美工
+                { name: 'Midjourney', icon: '🖼️', category: '生成美工', desc: '藝術等級最高的繪圖 AI，光影與質感處理無人能敵。', url: 'https://www.midjourney.com', isHot: true },
+                { name: 'Canva AI', icon: '🎨', category: '生成美工', desc: '設計神伴侶，包含魔幻去背、文字轉圖像等強大功能。', url: 'https://www.canva.com', isHot: true },
+                { name: 'DALL-E 3', icon: '🌈', category: '生成美工', desc: 'OpenAI 研發，與 ChatGPT 深度整合，指令理解最精準。', url: 'https://openai.com/dall-e-3' },
+                { name: 'Adobe Firefly', icon: '🔥', category: '生成美工', desc: 'Adobe 官方出品，合法圖庫訓練，商用最安全。', url: 'https://firefly.adobe.com' },
+
+                // 生產力/簡報
+                { name: 'Gamma', icon: '📊', category: '生產力/簡報', desc: '輸入關鍵字自動生成精美 PPT、網頁與文件，排版超快速。', url: 'https://gamma.app', isHot: true },
+                { name: 'Notion AI', icon: '📝', category: '生產力/簡報', desc: '筆記控必備，自動總結會議記錄、優化語法、翻譯內容。', url: 'https://www.notion.so/product/ai' },
+                { name: 'Tome', icon: '📕', category: '生產力/簡報', desc: 'AI 敘事型簡報工具，擅長用故事與圖像建立專業內容。', url: 'https://tome.app' },
+
+                // 程式開發
+                { name: 'Cursor', icon: '💻', category: '程式開發', desc: '基於 VS Code 改裝的 AI 編輯器，能自動幫你寫完整個功能。', url: 'https://cursor.sh', isHot: true },
+                { name: 'GitHub Copilot', icon: '🐙', category: '程式開發', desc: '全球最多人使用的 AI 程式碼輔助工具，完美嵌入開發流程。', url: 'https://github.com/features/copilot' },
+                { name: 'Codeium', icon: '⚡', category: '程式開發', desc: '個人用戶免費，反應極快，是 Copilot 的最佳替代方案。', url: 'https://codeium.com' },
+
+                // AI 建模
+                { name: 'Tripo AI', icon: '📦', category: 'AI 建模', desc: '僅需幾秒鐘，就能將文字或圖片轉為高品質 3D 模型。', url: 'https://www.tripoai.com', isHot: true },
+                { name: 'Luma AI', icon: '📹', category: 'AI 建模', desc: '強大的視訊生成與 3D 捕捉，其 Genie 工具能秒生 3D 資產。', url: 'https://lumalabs.ai' },
+                { name: 'Meshy', icon: '🏺', category: 'AI 建模', desc: '專為遊戲資產打造，支援文字與圖片轉高品質 3D 貼圖模型。', url: 'https://www.meshy.ai' },
+
+                // 遊戲開發
+                { name: 'Scenario', icon: '🎮', category: '遊戲開發', desc: '為你的遊戲訓練專屬風格的 AI 繪圖模型，生成統一的資產。', url: 'https://www.scenario.com', isHot: true },
+                { name: 'Unity AI', icon: '🧱', category: '遊戲開發', desc: 'Unity 官方 AI 助手，加速場景配置與 C# 程式碼編寫。', url: 'https://unity.com/features/ai' },
+                { name: 'Inworld AI', icon: '🗣️', category: '遊戲開發', desc: '賦予 NPC 真實的大腦與個性，實現即時語音與情感對話。', url: 'https://inworld.ai' }
+            ]);
+
+            // 讀取本地收藏記錄
+            onMounted(() => {
+                const saved = localStorage.getItem('huchen-favorites');
+                if (saved) favorites.value = JSON.parse(saved);
+            });
+
+            // 收藏功能邏輯
+            const toggleFavorite = (name) => {
+                if (favorites.value.includes(name)) {
+                    favorites.value = favorites.value.filter(f => f !== name);
+                } else {
+                    favorites.value.push(name);
+                }
+                localStorage.setItem('huchen-favorites', JSON.stringify(favorites.value));
+            };
+
+            // 核心過濾邏輯
+            const filteredList = computed(() => {
+                return aiTools.value.filter(item => {
+                    const matchSearch = item.name.toLowerCase().includes(searchQuery.value.toLowerCase()) || 
+                                      item.desc.includes(searchQuery.value);
+                    const matchCategory = currentCategory.value === '全部' || item.category === currentCategory.value;
+                    const matchFavorite = !showFavoritesOnly.value || favorites.value.includes(item.name);
+                    return matchSearch && matchCategory && matchFavorite;
+                });
+            });
+
+            const resetFilters = () => {
+                searchQuery.value = '';
+                currentCategory.value = '全部';
+                showFavoritesOnly.value = false;
+            };
+
+            return { searchQuery, currentCategory, categories, aiTools, filteredList, favorites, toggleFavorite, showFavoritesOnly, resetFilters };
+        }
+    }).mount('#app');
+</script>
+
+</body>
+</html>
